@@ -110,6 +110,7 @@ def main():
     )
     parser.add_argument("--fps", type=float, default=None, help="CSI streaming frame rate (default: 40Hz for N16R8, 20Hz for 4MB)")
     parser.add_argument("--trigger-fall", action="store_true", help="Trigger immediate fall event")
+    parser.add_argument("--stream-trace", type=str, default=None, help="Stream a specific dataset trace (e.g. 'test.npz:0' or 'test.npz:fall')")
     parser.add_argument("--duration", type=int, default=0, help="Run duration in seconds (0 = forever)")
     args = parser.parse_args()
 
@@ -155,6 +156,75 @@ def main():
             sock.sendto(pkt, dest)
             time.sleep(0.05)
         print(f"[+] Fall packet sequence sent to {dest[0]}:{dest[1]}.")
+        return
+
+    if args.stream_trace:
+        from pathlib import Path
+        import numpy as np
+        data_dir = Path(__file__).resolve().parent.parent / "data" / "csi_dataset"
+        parts = args.stream_trace.split(":")
+        ds_file = parts[0]
+        if not ds_file.endswith(".npz"):
+            ds_file += ".npz"
+        npz_path = data_dir / ds_file
+        if not npz_path.exists():
+            print(f"[!] Dataset {npz_path} not found.")
+            return
+
+        data = np.load(npz_path)
+        labels = data["labels"]
+        activities = data["activities"]
+        i_data = data["i_data"]
+        q_data = data["q_data"]
+
+        target_idx = 0
+        if len(parts) > 1:
+            if parts[1].isdigit():
+                target_idx = int(parts[1])
+            elif parts[1].lower() in ("fall", "1"):
+                for idx, lbl in enumerate(labels):
+                    if lbl == 1:
+                        target_idx = idx
+                        break
+            elif parts[1].lower() in ("adl", "nonfall", "0"):
+                for idx, lbl in enumerate(labels):
+                    if lbl == 0:
+                        target_idx = idx
+                        break
+
+        act = activities[target_idx]
+        lbl = labels[target_idx]
+        print(f"[*] Replaying Trace #{target_idx} from {ds_file}: Activity='{act}', Label={'FALL (1)' if lbl==1 else 'ADL (0)'}")
+        trace_i = i_data[target_idx]
+        trace_q = q_data[target_idx]
+        n_frames, n_sc = trace_i.shape
+
+        for frame_idx in range(n_frames):
+            t_start = time.perf_counter()
+            iq_bytes = bytearray()
+            for k in range(n_sc):
+                iv = int(np.clip(trace_i[frame_idx, k], -128, 127))
+                qv = int(np.clip(trace_q[frame_idx, k], -128, 127))
+                iq_bytes.extend(struct.pack("<bb", iv, qv))
+
+            header = struct.pack(
+                "<IBBHIIBBBB",
+                MAGIC_RAW_CSI,
+                args.node_id,
+                1,
+                n_sc,
+                2437,
+                frame_idx,
+                (-50) & 0xFF,
+                (-92) & 0xFF,
+                1,
+                0x10,
+            )
+            sock.sendto(header + bytes(iq_bytes), dest)
+            elapsed = time.perf_counter() - t_start
+            time.sleep(max(0.0, sleep_interval - elapsed))
+
+        print(f"[+] Replay complete ({n_frames} frames sent).")
         return
 
     seq = 0

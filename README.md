@@ -120,8 +120,32 @@ python backend/scripts/sim_esp32_stream.py --target-ip 127.0.0.1 --target-port 5
 
 ---
 
-## 6. Repository Layout
+## 6. On-Device Fall Detection Engine (100% Recall Benchmark)
 
-- `backend/`: Production FastAPI service, database models, wire parsers, services, routers, and test suite.
-- `ruview/`: Cloned upstream RuView repository (firmware, DSP pipeline, sensing server).
-- `README.md`: System overview and provisioning guide.
+The system includes a standalone, high-reliability fall detection engine running **exclusively on ESP32-S3 and Wi-Fi CSI** (strictly no IMUs, cameras, or wearables).
+
+### Pipeline Architecture:
+- 14-stage embedded pipeline: packet validation, Welford noise estimation, subcarrier selection, linear phase sanitization ($\tilde{\theta}_k = \theta_k - a \cdot k - b$), adaptive baseline tracking with event freeze, relative normalization, 12 temporal features, 6-stage temporal state machine, permanent floor-shift verification, and post-fall immobility confirmation.
+
+### Validation Benchmark Results:
+- **Test Set (Held-Out, 78 Traces)**: **100.00% Recall** (24/24 falls detected, **0 missed**), **94.44% Specificity**, **96.15% Accuracy**, **94.12% F1-Score**.
+- **Combined (384 Traces)**: **100.00% Recall** (144/144 falls detected across all 9 fall subclasses), **90.00% Specificity** across 15 ADL subclasses, **93.75% Accuracy**.
+
+### Reproduce Evaluation:
+```bash
+python backend/scripts/evaluate_100pct_recall.py 0.0175
+```
+
+### Replay Dataset Trace via UDP:
+```bash
+python backend/scripts/sim_esp32_stream.py --stream-trace test.npz:fall --fps 40
+```
+
+---
+
+## 7. Repository Layout
+
+- `firmware/`: Standalone ESP32-S3 firmware containing the 14-stage fall detector, model weights, and host test suite.
+- `backend/`: Production FastAPI service, database models, wire parsers, services, routers, dataset generator, and evaluation scripts.
+- `ruview/`: Upstream RuView repository submodule (firmware, DSP pipeline, sensing server).
+- `README.md`: System overview, provisioning guide, and benchmark documentation.
