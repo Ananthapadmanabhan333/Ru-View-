@@ -120,16 +120,30 @@ python backend/scripts/sim_esp32_stream.py --target-ip 127.0.0.1 --target-port 5
 
 ---
 
-## 6. On-Device Fall Detection Engine (100% Recall Benchmark)
+## 6. On-Device Fall Detection Engine (Simulated Benchmark Only)
 
-The system includes a standalone, high-reliability fall detection engine running **exclusively on ESP32-S3 and Wi-Fi CSI** (strictly no IMUs, cameras, or wearables).
+The system includes a standalone prototype fall detection engine running **exclusively on ESP32-S3 and Wi-Fi CSI** (strictly no IMUs, cameras, or wearables).
 
 ### Pipeline Architecture:
 - 14-stage embedded pipeline: packet validation, Welford noise estimation, subcarrier selection, linear phase sanitization ($\tilde{\theta}_k = \theta_k - a \cdot k - b$), adaptive baseline tracking with event freeze, relative normalization, 12 temporal features, 6-stage temporal state machine, permanent floor-shift verification, and post-fall immobility confirmation.
 
-### Validation Benchmark Results:
-- **Test Set (Held-Out, 78 Traces)**: **100.00% Recall** (24/24 falls detected, **0 missed**), **94.44% Specificity**, **96.15% Accuracy**, **94.12% F1-Score**.
-- **Combined (384 Traces)**: **100.00% Recall** (144/144 falls detected across all 9 fall subclasses), **90.00% Specificity** across 15 ADL subclasses, **93.75% Accuracy**.
+### Validation Results (Simulated Data)
+
+> **Read this first.** Every trace in this benchmark is synthetic, produced by `backend/scripts/generate_csi_dataset.py`. No recorded human falls are included. These numbers do not predict performance in a real room. This is a research prototype, not a medical or safety device.
+
+- **Test split (78 simulated traces):** 24/24 falls detected, 94.44% specificity, 96.15% accuracy.
+- **All splits (384 simulated traces):** 144/144 falls detected, 90.00% specificity, 93.75% accuracy.
+
+**Known flaw: the benchmark is circular.** The generator adds a fixed post-event signal shift to falls only, and the detector requires a lasting shift before it confirms a fall. Changing only that shift, with the same seed and detector:
+
+| Simulated condition | Falls detected | Specificity |
+| :--- | :--- | :--- |
+| Original | 144/144 (100%) | 90.0% |
+| Shift reduced to a quarter | 62/144 (43.1%) | 90.0% |
+| Shift removed | 0/144 (0%) | 90.0% |
+| Same shift also added to sitting and lying down | 144/144 (100%) | 78.8% (all 32 of those traces flagged) |
+
+The next step is evaluation on recorded falls and daily activities, in rooms and with people not used for tuning.
 
 ### Reproduce Evaluation:
 ```bash

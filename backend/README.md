@@ -1,6 +1,6 @@
-# RuView Production Fall Detection Backend
+# RuView Fall Detection Backend (Research Prototype)
 
-Production-ready backend service connecting ESP32-S3 CSI sensor nodes to web and mobile fall-detection dashboards using the open-source **[RuView](https://github.com/ruvnet/RuView)** ecosystem.
+Prototype backend service connecting ESP32-S3 CSI sensor nodes to web and mobile fall-detection dashboards using the open-source **[RuView](https://github.com/ruvnet/RuView)** ecosystem.
 
 ---
 
